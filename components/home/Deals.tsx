@@ -1,105 +1,81 @@
-"use client";
-
 import Link from "next/link";
-import { ArrowRight, Tag, Truck, ShieldCheck } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowRight, ShieldCheck, Tag, Truck } from "lucide-react";
 
 export default function Deals() {
   return (
-    <section className="py-16 bg-gradient-to-r from-blue-600 via-indigo-700 to-sky-600 text-white">
-      <div className="max-w-7xl mx-auto px-6">
-
-        <div className="grid lg:grid-cols-2 gap-10 items-center">
-
+    <section className="py-14 sm:py-16 bg-slate-900 dark:bg-slate-950 text-white border-y border-slate-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           {/* Left */}
-          <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-          >
-            <span className="inline-flex items-center gap-2 bg-white/20 px-4 py-2 rounded-full text-sm mb-5">
-              <Tag size={16} />
-              Limited Time Offers
+          <div className="lg:col-span-6 space-y-5">
+            <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3.5 py-1.5 text-xs font-semibold text-blue-300">
+              <Tag size={14} />
+              Seasonal Offers & Coupons
             </span>
 
-            <h2 className="text-4xl md:text-5xl font-bold leading-tight">
-              Save Big on
-              <br />
-              Your Next Purchase
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+              Save More on Everyday Upgrades
             </h2>
 
-            <p className="mt-6 text-blue-100 text-lg leading-8 max-w-xl">
-              Grab exciting discounts across Electronics, Fashion,
-              Groceries and much more. New deals are added regularly.
+            <p className="text-slate-300 text-base leading-relaxed max-w-xl">
+              Discover value pricing across Electronics, Fashion, Home &amp;
+              Kitchen, and Pantry staples—plus instant coupon discounts at
+              checkout.
             </p>
 
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 bg-white text-blue-700 font-semibold px-7 py-4 rounded-xl mt-8 hover:bg-gray-100 transition"
-            >
-              Shop Now
-              <ArrowRight size={18} />
-            </Link>
-          </motion.div>
+            <div className="pt-2">
+              <Link
+                href="/products"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold px-6 py-3.5 text-sm sm:text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+              >
+                Explore All Offers
+                <ArrowRight size={18} />
+              </Link>
+            </div>
+          </div>
 
           {/* Right */}
-          <motion.div
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-          >
-            <div className="grid grid-cols-2 gap-5">
-
-              {/* Free Delivery */}
-              <div className="bg-white/10 backdrop-blur-md rounded-2xl p-6">
-                <Truck size={34} />
-                <h3 className="mt-4 text-xl font-semibold">
-                  Free Delivery
-                </h3>
-                <p className="mt-2 text-blue-100 text-sm">
-                  On eligible orders across India.
-                </p>
-              </div>
-
-              {/* Secure Payment */}
-              <div className="bg-white/10 backdrop-blur-md rounded-2xl p-6">
-                <ShieldCheck size={34} />
-                <h3 className="mt-4 text-xl font-semibold">
-                  Secure Payment
-                </h3>
-                <p className="mt-2 text-blue-100 text-sm">
-                  100% safe & trusted checkout.
-                </p>
-              </div>
-
-              {/* Launch Offers */}
-              <div className="col-span-2 bg-white text-blue-700 rounded-2xl p-8">
-                <h3 className="text-3xl font-bold">
-                  🎉 Launch Offers
-                </h3>
-
-                <p className="mt-3 text-gray-600 leading-7">
-                  Celebrate our launch with exciting offers on selected
-                  products. Shop now and enjoy amazing savings while the
-                  offers last.
-                </p>
-
-                <Link
-                  href="/products"
-                  className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-7 py-4 rounded-xl mt-8 transition"
-                >
-                  Shop Deals
-                  <ArrowRight size={18} />
-                </Link>
-              </div>
-
+          <div className="lg:col-span-6 grid sm:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-slate-800 bg-slate-800/60 p-5">
+              <Truck size={26} className="text-blue-400" />
+              <h3 className="mt-3 text-base font-semibold">Free Delivery</h3>
+              <p className="mt-1.5 text-slate-300 text-sm leading-relaxed">
+                Complimentary standard shipping on orders of ₹499 and above.
+              </p>
             </div>
-          </motion.div>
 
+            <div className="rounded-2xl border border-slate-800 bg-slate-800/60 p-5">
+              <ShieldCheck size={26} className="text-emerald-400" />
+              <h3 className="mt-3 text-base font-semibold">Protected Checkout</h3>
+              <p className="mt-1.5 text-slate-300 text-sm leading-relaxed">
+                Server-verified pricing, live stock checks, and demo COD or
+                online flows.
+              </p>
+            </div>
+
+            <div className="sm:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                  Launch Savings
+                </p>
+                <h3 className="mt-1 text-xl font-bold">
+                  Ready-to-Use Demo Coupons &amp; Bundles
+                </h3>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  Apply active promo codes directly in your cart and see exact
+                  savings before placing an order.
+                </p>
+              </div>
+              <Link
+                href="/products?sort=price-asc"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-blue-600 hover:bg-blue-600 dark:hover:bg-blue-500 text-white text-sm font-semibold px-5 py-3 shrink-0 transition-colors"
+              >
+                Shop Deals
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
         </div>
-
       </div>
     </section>
   );

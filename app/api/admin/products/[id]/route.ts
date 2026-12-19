@@ -1,167 +1,170 @@
-import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth";
 
-/* ================= DELETE ================= */
 export async function DELETE(
-  req: Request,
+  _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const admin = await requireAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { id } = await context.params;
-
     if (!id) {
-      return NextResponse.json(
-        { error: "Product ID missing" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Product ID missing" }, { status: 400 });
     }
 
-    const session = await getServerSession(authOptions);
+    const orderItemCount = await prisma.orderItem.count({
+      where: { variant: { productId: id } },
+    });
 
-    if (!session) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+    if (orderItemCount > 0) {
+      // Preserve historical order records by archiving instead of deleting ordered variants
+      await prisma.$transaction([
+        prisma.cartItem.deleteMany({ where: { variant: { productId: id } } }),
+        prisma.wishlistItem.deleteMany({ where: { variant: { productId: id } } }),
+        prisma.productVariant.updateMany({
+          where: { productId: id },
+          data: { stock: 0 },
+        }),
+        prisma.product.update({
+          where: { id },
+          data: { status: "ARCHIVED", featured: false },
+        }),
+      ]);
+
+      return NextResponse.json({
+        success: true,
+        archived: true,
+        message: "Product has existing orders, so it was archived to preserve order history.",
+      });
     }
 
-    await prisma.cartItem.deleteMany({
-      where: {
-        variant: {
-          productId: id,
-        },
-      },
-    });
+    await prisma.$transaction([
+      prisma.cartItem.deleteMany({ where: { variant: { productId: id } } }),
+      prisma.wishlistItem.deleteMany({ where: { variant: { productId: id } } }),
+      prisma.productVariant.deleteMany({ where: { productId: id } }),
+      prisma.product.delete({ where: { id } }),
+    ]);
 
-    await prisma.wishlistItem.deleteMany({
-      where: {
-        variant: {
-          productId: id,
-        },
-      },
-    });
-
-    await prisma.orderItem.deleteMany({
-      where: {
-        variant: {
-          productId: id,
-        },
-      },
-    });
-
-    await prisma.productVariant.deleteMany({
-      where: {
-        productId: id,
-      },
-    });
-
-    await prisma.product.delete({
-      where: {
-        id,
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-    });
-
+    return NextResponse.json({ success: true, archived: false });
   } catch (error) {
-    console.error("DELETE ERROR:", error);
-
-    return NextResponse.json(
-      { error: "Delete failed" },
-      { status: 500 }
-    );
+    console.error("Admin product DELETE error:", error);
+    return NextResponse.json({ error: "Delete failed" }, { status: 500 });
   }
 }
 
-/* ================= EDIT (PUT) ================= */
 export async function PUT(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params;
+    const admin = await requireAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
+    const { id } = await context.params;
     if (!id) {
+      return NextResponse.json({ error: "Product ID missing" }, { status: 400 });
+    }
+
+    const body = await req.json();
+    const name = String(body.name || "").trim();
+    const variantsInput = Array.isArray(body.variants) ? body.variants : [];
+
+    if (!name || variantsInput.length === 0) {
       return NextResponse.json(
-        { error: "Product ID missing" },
+        { error: "Product name and at least one variant are required." },
         { status: 400 }
       );
     }
 
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    const body = await req.json();
-
-    // delete old variants
-    await prisma.productVariant.deleteMany({
-      where: {
-        productId: id,
-      },
+    const existingVariants = await prisma.productVariant.findMany({
+      where: { productId: id },
+      include: { _count: { select: { orderItems: true } } },
     });
 
-    // IMPORTANT FIX
-    
-  const cleanVariants = body.variants.map((v: any, i: number) => ({
-  name: v.variantName || `Variant ${i + 1}`,
+    const incomingIds = new Set(
+      variantsInput
+        .map((v: Record<string, unknown>) => (typeof v.id === "string" ? v.id : null))
+        .filter(Boolean) as string[]
+    );
 
-  sku: v.sku || null,
-  color: v.color || null,
-  size: v.size || null,
+    const updatedProduct = await prisma.$transaction(async (tx) => {
+      // Update or archive/delete removed variants safely
+      for (const existing of existingVariants) {
+        if (!incomingIds.has(existing.id)) {
+          if (existing._count.orderItems > 0) {
+            await tx.productVariant.update({
+              where: { id: existing.id },
+              data: { stock: 0 },
+            });
+          } else {
+            await tx.productVariant.delete({ where: { id: existing.id } });
+          }
+        }
+      }
 
-  price: Number(v.price) || 0,
-  stock: Number(v.stock) || 0,
+      for (let i = 0; i < variantsInput.length; i++) {
+        const v = variantsInput[i] as Record<string, unknown>;
+        const variantName = String(
+          v.variantName || v.name || `Variant ${i + 1}`
+        ).trim();
+        const price = Math.max(0, Number(v.price) || 0);
+        const stock = Math.max(0, Math.floor(Number(v.stock) || 0));
+        const img = typeof v.image === "string" ? v.image.trim() : "";
 
-  image:
-    typeof v.image === "string" && v.image.trim() !== ""
-      ? v.image
-      : "/product-placeholder.png",
-}));
+        const variantData = {
+          name: variantName,
+          sku: v.sku ? String(v.sku).trim() : null,
+          color: v.color ? String(v.color).trim() : null,
+          size: v.size ? String(v.size).trim() : null,
+          price,
+          stock,
+          image: img || "/product-placeholder.svg",
+        };
 
-    // update product
-    const updatedProduct = await prisma.product.update({
-      where: {
-        id,
-      },
+        if (typeof v.id === "string" && existingVariants.some((e) => e.id === v.id)) {
+          await tx.productVariant.update({
+            where: { id: v.id },
+            data: variantData,
+          });
+        } else {
+          await tx.productVariant.create({
+            data: {
+              ...variantData,
+              productId: id,
+            },
+          });
+        }
+      }
 
-      data: {
-        name: body.name,
-        description: body.description,
-        category: body.category,
-        subcategory: body.subcategory,
-        subSubcategory: body.subSubCategory,
-        brand: body.brand || null,
-        featured: body.featured ?? false,
-        status: body.status || "ACTIVE",
-
-        variants: {
-          create: cleanVariants,
+      return tx.product.update({
+        where: { id },
+        data: {
+          name,
+          description: body.description ? String(body.description).trim() : null,
+          category: body.category ? String(body.category).trim() : null,
+          subcategory: body.subcategory ? String(body.subcategory).trim() : null,
+          subSubcategory:
+            body.subSubCategory || body.subSubcategory
+              ? String(body.subSubCategory || body.subSubcategory).trim()
+              : null,
+          brand: body.brand ? String(body.brand).trim() : null,
+          featured: Boolean(body.featured),
+          status: typeof body.status === "string" ? body.status : "ACTIVE",
         },
-      },
-
-      include: {
-        variants: true,
-      },
+        include: { variants: true },
+      });
     });
 
     return NextResponse.json(updatedProduct);
-
   } catch (error) {
-    console.error("PUT ERROR:", error);
-
-    return NextResponse.json(
-      { error: "Update failed" },
-      { status: 500 }
-    );
+    console.error("Admin product PUT error:", error);
+    return NextResponse.json({ error: "Update failed" }, { status: 500 });
   }
 }

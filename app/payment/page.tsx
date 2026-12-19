@@ -1,76 +1,148 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useSearchParams } from "next/navigation";
-
+import { useRouter, useSearchParams } from "next/navigation";
+import { Banknote, CreditCard, ShieldAlert, CheckCircle2, XCircle } from "lucide-react";
+import { useCart } from "@/context/CartContext";
+import { calculateOrderPricing } from "@/lib/pricing";
 
 function PaymentContent() {
   const router = useRouter();
-  const [method, setMethod] = useState("UPI");
   const searchParams = useSearchParams();
   const addressId = searchParams.get("addressId");
+  const { cart, appliedCoupon } = useCart();
+
+  const [method, setMethod] = useState<"COD" | "DEMO_ONLINE">("DEMO_ONLINE");
+  const [simulateOutcome, setSimulateOutcome] = useState<"SUCCESS" | "FAILURE">(
+    "SUCCESS"
+  );
+
+  const pricing = calculateOrderPricing(cart, appliedCoupon);
+
+  const handleContinue = () => {
+    if (!addressId) {
+      router.push("/checkout");
+      return;
+    }
+    const outcome = method === "COD" ? "SUCCESS" : simulateOutcome;
+    router.push(
+      `/payment-processing?addressId=${encodeURIComponent(
+        addressId
+      )}&method=${method}&outcome=${outcome}`
+    );
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br
-            from-gray-50
-            via-white
-            to-blue-50
-            dark:from-gray-950
-            dark:via-black
-            dark:to-gray-900 p-6">
-      <div className="max-w-2xl mx-auto bg-white dark:bg-gray-900 rounded-2xl shadow p-8 border border-gray-200 dark:border-gray-700">
-        <h1 className="text-3xl font-bold mb-8 text-gray-900 dark:text-white"> Payment Method </h1>
-        <p className="text-gray-500 dark:text-gray-400 mt-2 mb-8">
-          Choose your preferred payment option.
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-10 px-4">
+      <div className="max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-3xl shadow-lg p-6 md:p-8 border border-slate-200 dark:border-slate-800">
+        <div className="inline-flex items-center gap-2 bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-xs font-semibold px-3 py-1.5 rounded-full mb-4">
+          <ShieldAlert size={14} />
+          DEMO PAYMENT MODE — No real money or card details are collected
+        </div>
+
+        <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white">
+          Select Payment Method
+        </h1>
+        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 mb-6">
+          Total Payable:{" "}
+          <strong className="text-slate-900 dark:text-white">
+            ₹{pricing.total}
+          </strong>
         </p>
+
         <div className="space-y-4">
-
-          <div className={`border-2 rounded-2xl p-5 cursor-pointer transition-all duration-300 ${method === "UPI" ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30" : "border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500"}`}
-            onClick={() => setMethod("UPI")} >
-            <div className="flex items-center gap-4">
-              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${method === "UPI"
-                ? "border-blue-500" : "border-gray-400"} `}>
-                {method === "UPI" &&
-                  <div className="w-3 h-3 rounded-full bg-blue-500"></div>}
+          {/* Simulated Online Payment */}
+          <div
+            onClick={() => setMethod("DEMO_ONLINE")}
+            className={`border-2 rounded-2xl p-5 cursor-pointer transition ${
+              method === "DEMO_ONLINE"
+                ? "border-blue-600 bg-blue-50/50 dark:bg-blue-950/30"
+                : "border-slate-200 dark:border-slate-700 hover:border-blue-400"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <CreditCard className="text-blue-600" size={22} />
+              <div>
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Simulated Online Payment (Demo Gateway)
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Test both payment success and payment failure scenarios safely.
+                </p>
               </div>
-              <span className="font-medium text-lg text-gray-800 dark:text-white"> 📱 UPI Payment</span>
             </div>
+
+            {method === "DEMO_ONLINE" && (
+              <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 grid sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSimulateOutcome("SUCCESS");
+                  }}
+                  className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition ${
+                    simulateOutcome === "SUCCESS"
+                      ? "bg-emerald-600 border-emerald-600 text-white"
+                      : "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                  }`}
+                >
+                  <CheckCircle2 size={17} />
+                  Simulate Success
+                </button>
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSimulateOutcome("FAILURE");
+                  }}
+                  className={`flex items-center gap-2 px-4 py-3 rounded-xl border text-sm font-semibold transition ${
+                    simulateOutcome === "FAILURE"
+                      ? "bg-red-600 border-red-600 text-white"
+                      : "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+                  }`}
+                >
+                  <XCircle size={17} />
+                  Simulate Failure
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className={`border-2 rounded-2xl p-5 cursor-pointer transition-all duration-300 ${method === "CARD" ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30" : "border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500"}`}
-            onClick={() => setMethod("CARD")} >
-            <div className="flex items-center gap-4">
-              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${method === "CARD"
-                ? "border-blue-500" : "border-gray-400"} `}>
-                {method === "CARD" &&
-                  <div className="w-3 h-3 rounded-full bg-blue-500"></div>}
+          {/* Cash on Delivery */}
+          <div
+            onClick={() => setMethod("COD")}
+            className={`border-2 rounded-2xl p-5 cursor-pointer transition ${
+              method === "COD"
+                ? "border-blue-600 bg-blue-50/50 dark:bg-blue-950/30"
+                : "border-slate-200 dark:border-slate-700 hover:border-blue-400"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Banknote className="text-emerald-600" size={22} />
+              <div>
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Cash on Delivery (COD)
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Pay when your order arrives at your doorstep.
+                </p>
               </div>
-              <span className="font-medium text-lg text-gray-800 dark:text-white"> 💳 DEBIT/CREDIT CARD</span>
             </div>
           </div>
-
-          <div className={`border-2 rounded-2xl p-5 cursor-pointer transition-all duration-300 ${method === "COD" ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30" : "border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-500"}`}
-            onClick={() => setMethod("COD")} >
-            <div className="flex items-center gap-4">
-              <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${method === "COD"
-                ? "border-blue-500" : "border-gray-400"} `}>
-                {method === "COD" &&
-                  <div className="w-3 h-3 rounded-full bg-blue-500"></div>}
-              </div>
-              <span className="font-medium text-lg text-gray-800 dark:text-white"> 📦 Cash On Delivery</span>
-            </div>
-          </div>
-
         </div>
 
         <button
-          onClick={() => router.push(`/payment-processing?addressId=${addressId}&method=${method}`)}
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-2xl font-bold mt-8 transition">
-          Proceed to Payment →
+          type="button"
+          onClick={handleContinue}
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-2xl font-bold mt-8 transition text-sm md:text-base"
+        >
+          {method === "COD"
+            ? "Place Cash on Delivery Order →"
+            : simulateOutcome === "FAILURE"
+            ? "Run Simulated Payment Failure →"
+            : "Complete Simulated Payment →"}
         </button>
-
-
       </div>
     </div>
   );
@@ -78,7 +150,7 @@ function PaymentContent() {
 
 export default function PaymentPage() {
   return (
-    <Suspense fallback={<div></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-slate-50 dark:bg-slate-950" />}>
       <PaymentContent />
     </Suspense>
   );

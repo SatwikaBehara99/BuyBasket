@@ -3,7 +3,20 @@
 import { useState } from "react";
 import { useCart } from "@/context/CartContext";
 
-export default function AddToCart({ product }: any) {
+interface AddToCartProps {
+  product: {
+    name: string;
+    variants: {
+      id: string;
+      name: string;
+      price: number;
+      stock: number;
+      image?: string | null;
+    }[];
+  };
+}
+
+export default function AddToCart({ product }: AddToCartProps) {
   const { addToCart } = useCart();
 
   const [selected, setSelected] = useState(product.variants[0]);
@@ -46,7 +59,7 @@ export default function AddToCart({ product }: any) {
       </div>
 
       <div className="flex gap-3 mb-4 flex-wrap">
-        {product.variants.map((v: any) => (
+        {product.variants.map((v) => (
           <button
             key={v.id}
             onClick={() => setSelected(v)}

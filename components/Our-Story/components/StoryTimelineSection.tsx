@@ -1,109 +1,226 @@
-import Image from "next/image";
+import Link from "next/link";
+import {
+  Compass,
+  Eye,
+  HeartHandshake,
+  Layers,
+  PackageCheck,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Truck,
+} from "lucide-react";
+
+const journeySteps = [
+  {
+    step: "01",
+    title: "Unified Everyday Catalog",
+    description:
+      "Instead of navigating cluttered listings, BuyBasket organizes essentials across Grocery, Electronics, Fashion, Footwear, Home & Kitchen, Beauty, Sports, and Books with structured multi-level categories.",
+    icon: Layers,
+    accent: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400",
+  },
+  {
+    step: "02",
+    title: "Honest Cart & Server-Verified Pricing",
+    description:
+      "Every variant price, coupon rule, delivery fee threshold, and stock quantity is validated securely on the server so the amount you see at checkout matches what is processed.",
+    icon: ShieldCheck,
+    accent:
+      "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    step: "03",
+    title: "End-to-End Customer Control",
+    description:
+      "From saving wishlist items and comparing specs side by side to tracking order milestones, managing addresses, and initiating cancellations or returns, shoppers stay informed at every step.",
+    icon: Truck,
+    accent: "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400",
+  },
+  {
+    step: "04",
+    title: "Built for Both Shoppers & Operators",
+    description:
+      "Behind the storefront sits an integrated operations portal with live inventory monitoring, order management, coupon controls, review moderation, and transparent store analytics.",
+    icon: Sparkles,
+    accent:
+      "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400",
+  },
+];
+
+const values = [
+  {
+    title: "Clarity First",
+    description:
+      "Clean product layouts, upfront variant pricing, and clear stock indicators with no hidden surprises.",
+    icon: Compass,
+  },
+  {
+    title: "Dependable Operations",
+    description:
+      "Live database inventory, atomic order transactions, and honest status tracking from cart to delivery.",
+    icon: PackageCheck,
+  },
+  {
+    title: "Customer Respect",
+    description:
+      "Accessible Light and Dark themes, responsive mobile layouts, and straightforward cancellation and return workflows.",
+    icon: HeartHandshake,
+  },
+];
 
 export default function StoryTimelineSection() {
   return (
-    <section className="w-full bg-[#f5f5f5] py-24 px-6 md:px-16 dark:bg-[#111827]">
-      <div className="max-w-6xl mx-auto space-y-28">
-        {/* 1 */}
-        <div className="grid md:grid-cols-2 items-center gap-12">
+    <div className="bg-slate-50 dark:bg-slate-950">
+      {/* Mission & Vision */}
+      <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-xs">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+              <Target size={24} />
+            </div>
+            <h2 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
+              Our Mission
+            </h2>
+            <p className="mt-3 text-slate-600 dark:text-slate-300 leading-relaxed text-sm sm:text-base">
+              Make online shopping straightforward, transparent, and fast by
+              combining curated multi-category products with accurate stock
+              availability, reliable order tracking, and distraction-free design.
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-xs">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+              <Eye size={24} />
+            </div>
+            <h2 className="mt-4 text-2xl font-bold text-slate-900 dark:text-white">
+              Our Vision
+            </h2>
+            <p className="mt-3 text-slate-600 dark:text-slate-300 leading-relaxed text-sm sm:text-base">
+              Deliver an everyday commerce platform where customers shop with
+              confidence across any device and store administrators manage
+              catalogs, fulfillment, and insights seamlessly in one place.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* BuyBasket Journey */}
+      <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 bg-white dark:bg-slate-900 border-y border-slate-200 dark:border-slate-800">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">
+              Our Journey
+            </span>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+              How BuyBasket Works Together
+            </h2>
+            <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-400">
+              Built step by step around real e-commerce workflows—from product
+              discovery to safe checkout and fulfillment.
+            </p>
+          </div>
+
+          <div className="space-y-6">
+            {journeySteps.map((item, idx) => {
+              const Icon = item.icon;
+              const reverse = idx % 2 === 1;
+              return (
+                <div
+                  key={item.step}
+                  className="grid md:grid-cols-12 items-center gap-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-6 sm:p-8"
+                >
+                  <div
+                    className={`md:col-span-9 ${
+                      reverse ? "md:order-2" : "md:order-1"
+                    }`}
+                  >
+                    <span className="text-xs font-bold tracking-widest text-blue-600 dark:text-blue-400 uppercase">
+                      Pillar {item.step}
+                    </span>
+                    <h3 className="mt-1.5 font-bold text-xl text-slate-900 dark:text-white">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2.5 text-slate-600 dark:text-slate-300 leading-relaxed text-sm sm:text-base">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <div
+                    className={`md:col-span-3 flex justify-center ${
+                      reverse
+                        ? "md:order-1 md:justify-start"
+                        : "md:order-2 md:justify-end"
+                    }`}
+                  >
+                    <div
+                      className={`flex h-20 w-20 items-center justify-center rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs ${item.accent}`}
+                    >
+                      <Icon size={32} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Values & Customer Commitment */}
+      <section className="py-14 sm:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <span className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">
+            What Guides Us
+          </span>
+          <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+            Core Values &amp; Customer Commitment
+          </h2>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-6">
+          {values.map((val) => {
+            const Icon = val.icon;
+            return (
+              <div
+                key={val.title}
+                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xs"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                  <Icon size={22} />
+                </div>
+                <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+                  {val.title}
+                </h3>
+                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {val.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-10 rounded-3xl bg-slate-900 dark:bg-slate-900 border border-slate-800 p-7 sm:p-10 text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <h3 className="font-semibold text-lg mb-4 text-black dark:text-white">
-              Born in a courtyard
+            <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">
+              Our Promise
+            </p>
+            <h3 className="mt-1.5 text-2xl font-bold">
+              Transparent Shopping From Discovery to Delivery
             </h3>
-            <p className="text-gray-600 leading-relaxed text-sm md:text-base dark:text-gray-300">
-              It started where all great things do — quietly. In a sun-filled
-              courtyard where whole spices were laid out to dry, turned by hand
-              at the right hour, and brought in before dusk.
+            <p className="mt-2 text-sm sm:text-base text-slate-300 max-w-2xl">
+              Explore live products, save favorites to your wishlist, compare
+              variants side by side, and review every order calculation before
+              confirming checkout.
             </p>
           </div>
-
-          <div className="flex justify-center md:justify-end">
-            <div className="relative w-28 h-28 md:w-36 md:h-36">
-              <Image
-                src="/shape-1.png" // your square image
-                alt="Shape"
-                fill
-                className="object-contain"
-              />
-            </div>
-          </div>
+          <Link
+            href="/products"
+            className="inline-flex items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 text-sm font-semibold shrink-0 transition-colors"
+          >
+            Start Shopping
+          </Link>
         </div>
-
-        {/* 2 */}
-        <div className="grid md:grid-cols-2 items-center gap-12">
-          <div className="flex justify-center md:justify-start order-1 md:order-0">
-            <div className="relative w-28 h-28 md:w-36 md:h-36">
-              <Image
-                src="/shape-2.png" // your circle image
-                alt="Shape"
-                fill
-                className="object-contain"
-              />
-            </div>
-          </div>
-          <div className="order-2 md:order-0">
-            <h3 className="font-semibold text-lg mb-4 text-black dark:text-white">
-              Passed with love
-            </h3>
-            <p className="text-gray-600 leading-relaxed text-sm md:text-base dark:text-gray-300">
-              The blend was never written down. It travelled from hands to
-              hands, from mother to daughter, from one generation to the next —
-              living in muscle memory and instinct.
-            </p>
-          </div>
-        </div>
-
-        {/* 3 */}
-        <div className="grid md:grid-cols-2 items-center gap-12">
-          <div>
-            <h3 className="font-semibold text-lg mb-4 text-black dark:text-white">
-              Carried across cities
-            </h3>
-            <p className="text-gray-600 leading-relaxed text-sm md:text-base dark:text-gray-300">
-              As the family moved — from small towns to sprawling cities — a
-              small tin of the blend always came along. Because home is not a
-              place. It’s a smell, a taste, a feeling.
-            </p>
-          </div>
-
-          <div className="flex justify-center md:justify-end">
-            <div className="relative w-28 h-28 md:w-36 md:h-36">
-              <Image
-                src="/shape-3.png" // your triangle image
-                alt="Shape"
-                fill
-                className="object-contain"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* 4 */}
-        <div className="grid md:grid-cols-2 items-center gap-12">
-          <div className="flex justify-center md:justify-start order-1 md:order-0">
-            <div className="relative w-28 h-28 md:w-36 md:h-36">
-              <Image
-                src="/shape-4.png" // your star image
-                alt="Shape"
-                fill
-                className="object-contain"
-              />
-            </div>
-          </div>
-
-          <div className="order-2 md:order-0">
-            <h3 className="font-semibold text-lg mb-4 text-black dark:text-white">
-              Shared with the world
-            </h3>
-            <p className="text-gray-600 leading-relaxed text-sm md:text-base dark:text-gray-300">
-              The requests became too many to ignore. Friends, neighbours,
-              strangers who had tasted the food — all wanting to bring that
-              warmth into their own kitchens. Spicery was born from that
-              generosity.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
