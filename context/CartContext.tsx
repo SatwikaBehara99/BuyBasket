@@ -1,29 +1,37 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { useSession } from "next-auth/react";
+import type { CouponSpec } from "@/lib/pricing";
 
 export type CartItem = {
   id: string;
-
-  // IMPORTANT FIX
   variantId: string;
-
+  productId?: string;
   name: string;
   variant: string;
   price: number;
   mrp: number;
+  stock?: number;
   rating: number;
   quantity: number;
   image?: string;
 };
 
-// FIXED TYPE
 type AddCartItem = Omit<CartItem, "id">;
 
 type CartContextType = {
   cart: CartItem[];
-  loading: boolean
+  loading: boolean;
+  appliedCoupon: CouponSpec | null;
+  applyCoupon: (coupon: CouponSpec) => void;
+  removeCoupon: () => void;
   addToCart: (item: AddCartItem) => void;
   removeFromCart: (id: string) => void;
   increaseQty: (id: string) => void;
@@ -33,178 +41,234 @@ type CartContextType = {
 };
 
 const CartContext = createContext<CartContextType | null>(null);
-export function CartProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { data: session } = useSession();
+const GUEST_CART_KEY = "guest_cart";
+const COUPON_KEY = "buybasket_coupon";
+
+export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { data: session, status } = useSession();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const getStorageKey = () => {
-    const userId = (session?.user as any)?.id;
-    return userId ? `cart_${userId}` : "guest_cart"; };
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponSpec | null>(null);
+
+  const userId = (session?.user as { id?: string } | undefined)?.id;
+  const userRole = (session?.user as { role?: string } | undefined)?.role;
+  const isCustomer = Boolean(userId && userRole !== "admin");
 
   useEffect(() => {
-    setLoading(true);
-    setCart([]);
-  const userId = (session?.user as any)?.id;
-  if (userId) {
-    const userCartKey = `cart_${userId}`;
-    const guestCart = localStorage.getItem("guest_cart");
-    const userCart = localStorage.getItem(userCartKey);
+    const t = setTimeout(() => {
+      try {
+        const savedCoupon = localStorage.getItem(COUPON_KEY);
+        if (savedCoupon) setAppliedCoupon(JSON.parse(savedCoupon));
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
+  useEffect(() => {
+    if (status === "loading") return;
 
+    let active = true;
 
-    if (guestCart) {
+    async function loadCart() {
+      setLoading(true);
+      if (isCustomer) {
+        try {
+          const guestRaw = localStorage.getItem(GUEST_CART_KEY);
+          if (guestRaw) {
+            const guestItems = JSON.parse(guestRaw);
+            if (Array.isArray(guestItems) && guestItems.length > 0) {
+              await fetch("/api/cart", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mergeItems: guestItems }),
+              });
+            }
+            localStorage.removeItem(GUEST_CART_KEY);
+          }
 
-  const guestItems = JSON.parse(guestCart);
-
-  const existingItems = userCart
-    ? JSON.parse(userCart)
-    : [];
-
-  const mergedCart = [...existingItems];
-
-  guestItems.forEach((guestItem: any) => {
-
-    const existing = mergedCart.find(
-      (item: any) =>
-        item.variantId === guestItem.variantId
-    );
-
-    if (existing) {
-
-      existing.quantity = existing.quantity + guestItem.quantity;
-
-    } else {
-
-      mergedCart.push(guestItem);
-
+          const res = await fetch("/api/cart");
+          if (res.ok && active) {
+            const data = await res.json();
+            setCart(Array.isArray(data.items) ? data.items : []);
+          }
+        } catch {
+          // fallback to empty
+        }
+      } else {
+        try {
+          const stored = localStorage.getItem(GUEST_CART_KEY);
+          const parsed = stored ? JSON.parse(stored) : [];
+          if (active) {
+            setCart(
+              Array.isArray(parsed)
+                ? parsed.filter((item: CartItem) => Boolean(item.variantId))
+                : []
+            );
+          }
+        } catch {
+          if (active) setCart([]);
+        }
+      }
+      if (active) setLoading(false);
     }
 
-  });
+    loadCart();
+    return () => {
+      active = false;
+    };
+  }, [status, isCustomer, userId]);
 
-  localStorage.setItem(
-    userCartKey,
-    JSON.stringify(mergedCart)
+  useEffect(() => {
+    if (loading || isCustomer) return;
+    localStorage.setItem(GUEST_CART_KEY, JSON.stringify(cart));
+  }, [cart, loading, isCustomer]);
+
+  const applyCoupon = useCallback((coupon: CouponSpec) => {
+    setAppliedCoupon(coupon);
+    localStorage.setItem(COUPON_KEY, JSON.stringify(coupon));
+  }, []);
+
+  const removeCoupon = useCallback(() => {
+    setAppliedCoupon(null);
+    localStorage.removeItem(COUPON_KEY);
+  }, []);
+
+  const addToCart = useCallback(
+    (item: AddCartItem) => {
+      const quantity = Math.max(1, Math.floor(item.quantity));
+      const key = item.variantId;
+
+      setCart((prev) => {
+        const existing = prev.find((p) => p.variantId === key);
+        if (existing) {
+          const maxStock = item.stock ?? existing.stock ?? 99;
+          return prev.map((p) =>
+            p.variantId === key
+              ? { ...p, quantity: Math.min(maxStock, p.quantity + quantity) }
+              : p
+          );
+        }
+        return [
+          ...prev,
+          {
+            ...item,
+            quantity,
+            id: crypto.randomUUID(),
+          },
+        ];
+      });
+
+      if (isCustomer) {
+        fetch("/api/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ variantId: key, quantity }),
+        }).catch(() => {});
+      }
+    },
+    [isCustomer]
   );
 
-  localStorage.removeItem("guest_cart");
+  const removeFromCart = useCallback(
+    (id: string) => {
+      setCart((prev) => {
+        const target = prev.find((item) => item.id === id);
+        if (isCustomer && target) {
+          fetch("/api/cart", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ variantId: target.variantId }),
+          }).catch(() => {});
+        }
+        return prev.filter((item) => item.id !== id);
+      });
+    },
+    [isCustomer]
+  );
 
-}
-
-    const stored = localStorage.getItem(userCartKey);
-
-    setCart(
-      stored
-        ? JSON.parse(stored).filter(
-            (item: any) => item.variantId
-          )
-        : []
-    );
-    
-
-  } else {
-    const stored = localStorage.getItem("guest_cart");
-    setCart( stored ? JSON.parse(stored).filter(
-            (item: any) => item.variantId
-          ) : []
-    );
-    
-  }
-  setLoading(false);
-}, [session]);
-
-
-
-  // SAVE CART
-  useEffect(() => { 
-    if(loading) return;
-    localStorage.setItem(
-    getStorageKey(), JSON.stringify(cart) ); 
-  }, [cart, session, loading]);
-
-  // ADD TO CART
-  const addToCart = (item: AddCartItem) => {
-    const quantity = Math.max(1, item.quantity);
-
-const newItem = {
-  ...item,
-  quantity,
-};
-    const key = item.variantId;
-    setCart((prev) => {
-      const existing = prev.find( (p) => p.variantId === key );
-      // IF EXISTS
-      if (existing) {
-        return prev.map((p) =>
-          p.variantId === key
-            ? {
-              ...p,
-              quantity: p.quantity + item.quantity,
-            }
-            : p
-        );
-      }
-
-      // NEW ITEM
-      return [
-        ...prev,
-        {
-          ...newItem,
-          id: crypto.randomUUID(),
-          
-        },
-      ];
-    });
-  };
-
-  // REMOVE
-  const removeFromCart = (id: string) => {
-    setCart((prev) => prev.filter((item) => item.id !== id) );
-  };
-
-  // INCREASE
-  const increaseQty = (id: string) => {
-    setCart((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-            ...item,
-            quantity: item.quantity + 1,
+  const increaseQty = useCallback(
+    (id: string) => {
+      setCart((prev) =>
+        prev.map((item) => {
+          if (item.id !== id) return item;
+          const maxStock = item.stock ?? 99;
+          if (item.quantity >= maxStock) return item;
+          const nextQty = item.quantity + 1;
+          if (isCustomer) {
+            fetch("/api/cart", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                variantId: item.variantId,
+                quantity: nextQty,
+              }),
+            }).catch(() => {});
           }
-          : item
-      )
-    );
-  };
+          return { ...item, quantity: nextQty };
+        })
+      );
+    },
+    [isCustomer]
+  );
 
-  // DECREASE
-  const decreaseQty = (id: string) => {
-    setCart((prev) =>
-      prev.map((item) =>
-        item.id === id &&
-          item.quantity > 1
-          ? {
-            ...item,
-            quantity: item.quantity - 1,
+  const decreaseQty = useCallback(
+    (id: string) => {
+      setCart((prev) =>
+        prev.map((item) => {
+          if (item.id !== id || item.quantity <= 1) return item;
+          const nextQty = item.quantity - 1;
+          if (isCustomer) {
+            fetch("/api/cart", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                variantId: item.variantId,
+                quantity: nextQty,
+              }),
+            }).catch(() => {});
           }
-          : item
-      )
-    );
-  };
+          return { ...item, quantity: nextQty };
+        })
+      );
+    },
+    [isCustomer]
+  );
 
-  // TOTAL
-  const getTotal = () =>
-    cart.reduce( (t, i) => t + i.price * i.quantity, 0 );
-  // CLEAR
-  const clearCart = () =>  {
-    localStorage.removeItem(getStorageKey());
-    setCart([]); };
+  const getTotal = useCallback(
+    () => cart.reduce((t, i) => t + i.price * i.quantity, 0),
+    [cart]
+  );
+
+  const clearCart = useCallback(() => {
+    localStorage.removeItem(GUEST_CART_KEY);
+    localStorage.removeItem(COUPON_KEY);
+    setAppliedCoupon(null);
+    setCart([]);
+    if (isCustomer) {
+      fetch("/api/cart", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clearAll: true }),
+      }).catch(() => {});
+    }
+  }, [isCustomer]);
+
   return (
     <CartContext.Provider
       value={{
-        cart,loading, addToCart, removeFromCart, increaseQty, decreaseQty, getTotal, clearCart,
+        cart,
+        loading,
+        appliedCoupon,
+        applyCoupon,
+        removeCoupon,
+        addToCart,
+        removeFromCart,
+        increaseQty,
+        decreaseQty,
+        getTotal,
+        clearCart,
       }}
     >
       {children}
@@ -214,6 +278,6 @@ const newItem = {
 
 export const useCart = () => {
   const ctx = useContext(CartContext);
-  if (!ctx) { throw new Error("CartContext missing"); }
+  if (!ctx) throw new Error("CartContext missing");
   return ctx;
 };

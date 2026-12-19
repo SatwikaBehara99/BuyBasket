@@ -1,169 +1,171 @@
 import { NextResponse } from "next/server";
-import { getToken, encode } from "next-auth/jwt";
+import { encode, getToken, type JWT } from "next-auth/jwt";
 import type { NextRequest } from "next/server";
 
-export async function middleware( req: NextRequest ) {
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, });
-  const { pathname } = req.nextUrl;
-  // Allow NextAuth API routes
-if (pathname.startsWith("/api/auth")) {
-  return NextResponse.next();
+const ADMIN_INACTIVITY_MS = 10 * 60 * 1000; // 10 minutes
+const ADMIN_ABSOLUTE_MS = 60 * 60 * 1000; // 1 hour
+
+function isAdminWindowValid(token: JWT | null, now = Date.now()): boolean {
+  if (!token || token.role !== "admin" || token.invalidated) {
+    return false;
+  }
+  const loginTime = token.loginTime;
+  const lastActivity = token.lastActivity;
+  if (
+    typeof loginTime !== "number" ||
+    !Number.isFinite(loginTime) ||
+    loginTime <= 0
+  ) {
+    return false;
+  }
+  if (
+    typeof lastActivity !== "number" ||
+    !Number.isFinite(lastActivity) ||
+    lastActivity <= 0
+  ) {
+    return false;
+  }
+  if (loginTime > now + 60_000 || lastActivity > now + 60_000) {
+    return false;
+  }
+  if (now - loginTime > ADMIN_ABSOLUTE_MS) {
+    return false;
+  }
+  if (now - lastActivity > ADMIN_INACTIVITY_MS) {
+    return false;
+  }
+  return true;
 }
 
-  // ================= LOGIN PAGES =================
+function clearSessionCookies(res: NextResponse) {
+  res.cookies.delete("next-auth.session-token");
+  res.cookies.delete("__Secure-next-auth.session-token");
+}
 
-  // USER trying to open admin login
-  if (
-    pathname === "/admin/login"
-  ) {
+async function refreshAdminSessionCookie(
+  req: NextRequest,
+  res: NextResponse,
+  token: JWT
+) {
+  const secret = process.env.NEXTAUTH_SECRET;
+  if (!secret) return;
 
-    // user logged in => block
-    if (
-      token &&
-      token.role !== "admin"
-    ) {
-      return NextResponse.redirect(
-        new URL("/", req.url)
-      );
-    }
+  const isSecureCookie = req.cookies.has("__Secure-next-auth.session-token");
+  const cookieName = isSecureCookie
+    ? "__Secure-next-auth.session-token"
+    : "next-auth.session-token";
 
-    // admin already logged in
-    if (
-      token &&
-      token.role === "admin"
-    ) {
+  const remainingAbsoluteSec = Math.max(
+    60,
+    Math.floor(
+      (ADMIN_ABSOLUTE_MS - (Date.now() - (token.loginTime as number))) / 1000
+    )
+  );
 
-      return NextResponse.redirect(
-        new URL("/admin", req.url)
-      );
-    }
+  const updatedToken: JWT = {
+    ...token,
+    lastActivity: Date.now(),
+  };
 
+  const encoded = await encode({
+    token: updatedToken,
+    secret,
+    maxAge: remainingAbsoluteSec,
+  });
+
+  res.cookies.set(cookieName, encoded, {
+    httpOnly: true,
+    secure: isSecureCookie || req.nextUrl.protocol === "https:",
+    sameSite: "lax",
+    path: "/",
+    maxAge: remainingAbsoluteSec,
+  });
+}
+
+export async function middleware(req: NextRequest) {
+  const secret = process.env.NEXTAUTH_SECRET;
+  const token = await getToken({ req, secret });
+  const { pathname } = req.nextUrl;
+
+  if (pathname.startsWith("/api/auth")) {
     return NextResponse.next();
   }
 
-  // normal login page
-  if (pathname === "/login") {
-
-    // admin opens /login
-    if (
-      token &&
-      token.role === "admin"
-    ) {
-
-      return NextResponse.redirect(
-        new URL("/admin", req.url)
-      );
-    }
-
-    return NextResponse.next();
-  }
-
-  // ================= ADMIN ROUTES =================
-
-  if (
-    pathname.startsWith("/admin") && pathname !== "/admin/login"
-  ) {
-
-    // no login
+  // Protect Admin API routes at middleware layer in addition to server requireAdmin()
+  if (pathname.startsWith("/api/admin")) {
     if (!token) {
-
-      return NextResponse.redirect(
-        new URL("/login", req.url)
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (token.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (!isAdminWindowValid(token)) {
+      const res = NextResponse.json(
+        { error: "Admin session expired" },
+        { status: 401 }
       );
+      clearSessionCookies(res);
+      return res;
     }
 
-    // user trying admin
-    if (
-      token.role !== "admin"
-    ) {
+    const res = NextResponse.next();
+    await refreshAdminSessionCookie(req, res, token);
+    return res;
+  }
 
-      return NextResponse.redirect(
-        new URL("/", req.url)
-      );
+  if (pathname === "/admin/login") {
+    if (token && token.role !== "admin") {
+      return NextResponse.redirect(new URL("/", req.url));
     }
-
-    const now = Date.now();
-
-    // 10 mins inactive logout
-    const inactiveLimit =
-      10 * 60 * 1000;
-
-    // 1 hour absolute session logout
-    const absoluteLimit =
-      60 * 60 * 1000;
-
-    const lastActivity =
-      (token.lastActivity as number) ||
-      now;
-
-    const loginTime =
-      (token.loginTime as number) ||
-      now;
-
-    // session expired
-    if (now - lastActivity > inactiveLimit || now - loginTime > absoluteLimit) {
-      return NextResponse.redirect(
-        new URL("/login", req.url)
-      );
-    }
-
-    // update activity  
-   /**   const updatedToken = {
-      ...token,
-      lastActivity: now,
-    };
-
-    const encoded =
-      await encode({
-        token: updatedToken,
-        secret:
-          process.env
-            .NEXTAUTH_SECRET!,
-      });
-
-    const response =
-      NextResponse.next();
-
-    // local
-    response.cookies.set(
-      "next-auth.session-token",
-      encoded,
-      {
-        httpOnly: true,
-        secure:
-          process.env
-            .NODE_ENV ===
-          "production",
-        sameSite: "lax",
-        path: "/",
+    if (token && token.role === "admin") {
+      if (
+        isAdminWindowValid(token) &&
+        req.nextUrl.searchParams.get("expired") !== "1"
+      ) {
+        return NextResponse.redirect(new URL("/admin", req.url));
       }
-    );
+      const res = NextResponse.next();
+      clearSessionCookies(res);
+      return res;
+    }
+    return NextResponse.next();
+  }
 
-    // production secure
-    response.cookies.set(
-      "__Secure-next-auth.session-token",
-      encoded,
-      {
-        httpOnly: true,
-        secure:
-          process.env
-            .NODE_ENV ===
-          "production",
-        sameSite: "lax",
-        path: "/",
+  if (pathname === "/login") {
+    if (token && token.role === "admin") {
+      if (isAdminWindowValid(token)) {
+        return NextResponse.redirect(new URL("/admin", req.url));
       }
-    );
+      const res = NextResponse.next();
+      clearSessionCookies(res);
+      return res;
+    }
+    return NextResponse.next();
+  }
 
-    return response;      */
-    return NextResponse.next();       
-  }      
+  if (pathname.startsWith("/admin")) {
+    if (!token) {
+      return NextResponse.redirect(new URL("/admin/login", req.url));
+    }
+    if (token.role !== "admin") {
+      return NextResponse.redirect(new URL("/", req.url));
+    }
+    if (!isAdminWindowValid(token)) {
+      const res = NextResponse.redirect(
+        new URL("/admin/login?expired=1", req.url)
+      );
+      clearSessionCookies(res);
+      return res;
+    }
+
+    const res = NextResponse.next();
+    await refreshAdminSessionCookie(req, res, token);
+    return res;
+  }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    "/admin/:path*",
-    "/admin/login",
-  ],
+  matcher: ["/admin/:path*", "/admin/login", "/api/admin/:path*", "/login"],
 };

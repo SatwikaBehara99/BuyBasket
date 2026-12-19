@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" rx="24" fill="#F1F5F9"/>
+  <rect x="110" y="100" width="180" height="160" rx="20" fill="#E2E8F0"/>
+  <path d="M150 155H250L238 225H162L150 155Z" stroke="#64748B" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M175 155C175 135 186 122 200 122C214 122 225 135 225 155" stroke="#64748B" stroke-width="10" stroke-linecap="round"/>
+  <text x="200" y="305" text-anchor="middle" fill="#64748B" font-family="Arial, sans-serif" font-size="20" font-weight="600">BuyBasket</text>
+</svg>
