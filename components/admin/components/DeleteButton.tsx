@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useToast } from "@/context/ToastContext";
 
 export default function DeleteButton({
   id,
@@ -10,32 +11,41 @@ export default function DeleteButton({
   children?: React.ReactNode;
 }) {
   const router = useRouter();
+  const { showToast } = useToast();
 
   async function deleteProduct() {
-    const confirmDelete = confirm("Delete this product?");
-    if (!confirmDelete) return;
+    if (!confirm("Delete (or archive if previously ordered) this product?")) {
+      return;
+    }
 
     try {
       const res = await fetch(`/api/admin/products/${id}`, {
         method: "DELETE",
       });
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        alert("Delete failed ❌");
+        showToast(data.error || "Delete failed", "error");
         return;
       }
 
-      alert("Deleted ✅");
+      showToast(
+        data.archived
+          ? "Product archived to preserve historical orders"
+          : "Product deleted",
+        data.archived ? "info" : "success"
+      );
       router.refresh();
     } catch {
-      alert("Error ❌");
+      showToast("Failed to delete product", "error");
     }
   }
 
   return (
     <button
+      type="button"
       onClick={deleteProduct}
-      className="flex items-center gap-1 bg-red-500 text-white dark:bg-red-600 dark:text-white px-3 py-1 rounded text-sm"
+      className="flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium"
     >
       {children}
       Delete

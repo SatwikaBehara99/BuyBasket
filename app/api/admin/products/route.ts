@@ -1,18 +1,21 @@
-import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth";
 
 export async function GET() {
   try {
+    const admin = await requireAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const products = await prisma.product.findMany({
       include: { variants: true },
       orderBy: { createdAt: "desc" },
     });
-
     return NextResponse.json(products);
   } catch (error) {
-    console.error("GET ERROR:", error);
+    console.error("Admin products GET error:", error);
     return NextResponse.json(
       { error: "Failed to fetch products" },
       { status: 500 }
@@ -22,51 +25,47 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+    const admin = await requireAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const body = await req.json();
+    const name = String(body.name || "").trim();
+    const description = body.description ? String(body.description).trim() : null;
+    const category = body.category ? String(body.category).trim() : null;
+    const subcategory = body.subcategory ? String(body.subcategory).trim() : null;
+    const subSubcategory =
+      body.subSubCategory || body.subSubcategory
+        ? String(body.subSubCategory || body.subSubcategory).trim()
+        : null;
+    const brand = body.brand ? String(body.brand).trim() : null;
+    const featured = Boolean(body.featured);
+    const status = typeof body.status === "string" ? body.status : "ACTIVE";
+    const variants = Array.isArray(body.variants) ? body.variants : [];
 
-    const name: string = body.name;
-    const description: string | null = body.description || null;
-    const category: string | null = body.category || null;
-     const subcategory: string | null = body.subcategory || null;
-  const subSubcategory: string | null = body.subSubCategory || null;
-    const brand: string | null = body.brand || null;
-    const featured: boolean = body.featured || false;
-    const status: string = body.status || "ACTIVE";
-    const variants = body.variants;
-
-    if (!name || !variants || variants.length === 0) {
+    if (!name || variants.length === 0) {
       return NextResponse.json(
-        { error: "Invalid data" },
+        { error: "Product name and at least one variant are required." },
         { status: 400 }
       );
     }
 
-    //  STRONG VALIDATION + IMAGE FIX
-    
-    const cleanVariants = variants.map((v: any, i: number) => ({
-  name: v.name || `Variant ${i + 1}`,
+    const cleanVariants = variants.map((v: Record<string, unknown>, i: number) => {
+      const price = Math.max(0, Number(v.price) || 0);
+      const stock = Math.max(0, Math.floor(Number(v.stock) || 0));
+      const img = typeof v.image === "string" ? v.image.trim() : "";
 
-  sku: v.sku || null,
-  color: v.color || null,
-  size: v.size || null,
-
-  price: Number(v.price) || 0,
-  stock: Number(v.stock) || 0,
-
-  image:
-    typeof v.image === "string" && v.image.trim() !== ""
-      ? v.image
-      : "/product-placeholder.png",
-}));
+      return {
+        name: String(v.name || v.variantName || `Variant ${i + 1}`).trim(),
+        sku: v.sku ? String(v.sku).trim() : null,
+        color: v.color ? String(v.color).trim() : null,
+        size: v.size ? String(v.size).trim() : null,
+        price,
+        stock,
+        image: img || "/product-placeholder.svg",
+      };
+    });
 
     const product = await prisma.product.create({
       data: {
@@ -85,21 +84,9 @@ export async function POST(req: Request) {
       include: { variants: true },
     });
 
-    //  BLOG SAFE IMAGE
-    await prisma.blog.create({
-      data: {
-        title: `New Product: ${product.name}`,
-        description:
-          description || `We just launched ${product.name}. Check it out!`,
-        image:
-          product.variants[0]?.image || "/spices.png",
-      },
-    });
-
-    return NextResponse.json(product);
+    return NextResponse.json(product, { status: 201 });
   } catch (error) {
-    console.error("POST ERROR FULL:", error);
-
+    console.error("Admin products POST error:", error);
     return NextResponse.json(
       { error: "Failed to create product" },
       { status: 500 }

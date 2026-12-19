@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Eye,
@@ -38,13 +38,7 @@ function ResetPasswordContent() {
   const [success, setSuccess] =
     useState("");
 
-  useEffect(() => {
-    if (!token) {
-      setError(
-        "Invalid or expired reset link."
-      );
-    }
-  }, [token]);
+  const effectiveError = error || (!token ? "Invalid or expired reset link." : "");
 
   // Password validation
   const passwordChecks = useMemo(
@@ -181,9 +175,9 @@ function ResetPasswordContent() {
           BuyBasket account.
         </p>
 
-        {error && (
+        {effectiveError && (
           <div className="mt-6 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3 text-sm text-red-600 dark:text-red-300">
-            {error}
+            {effectiveError}
           </div>
         )}
 

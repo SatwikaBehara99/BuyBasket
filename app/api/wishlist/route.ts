@@ -1,19 +1,15 @@
-import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
-import { authOptions } from "../auth/[...nextauth]/route";
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/auth";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-
-  if (!session) {
+  const user = await requireUser();
+  if (!user) {
     return NextResponse.json([]);
   }
 
-  const userId = (session.user as any).id;
-
   const wishlist = await prisma.wishlist.findFirst({
-    where: { userId },
+    where: { userId: user.id },
     include: {
       items: {
         include: {
@@ -29,22 +25,24 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-
-  if (!session) {
+  const user = await requireUser();
+  if (!user) {
     return NextResponse.json({ error: "Login required" }, { status: 401 });
   }
 
-  const userId = (session.user as any).id;
-  const { variantId } = await req.json();
+  const body = await req.json();
+  const variantId = String(body.variantId || "").trim();
+  if (!variantId) {
+    return NextResponse.json({ error: "Variant ID required" }, { status: 400 });
+  }
 
   let wishlist = await prisma.wishlist.findFirst({
-    where: { userId },
+    where: { userId: user.id },
   });
 
   if (!wishlist) {
     wishlist = await prisma.wishlist.create({
-      data: { userId },
+      data: { userId: user.id },
     });
   }
 
@@ -63,20 +61,19 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const session = await getServerSession(authOptions);
-
-  if (!session) {
+  const user = await requireUser();
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userId = (session.user as any).id;
-  const { variantId } = await req.json();
+  const body = await req.json();
+  const variantId = String(body.variantId || "").trim();
 
   const wishlist = await prisma.wishlist.findFirst({
-    where: { userId },
+    where: { userId: user.id },
   });
 
-  if (!wishlist) return NextResponse.json({});
+  if (!wishlist) return NextResponse.json({ message: "Removed" });
 
   await prisma.wishlistItem.deleteMany({
     where: {

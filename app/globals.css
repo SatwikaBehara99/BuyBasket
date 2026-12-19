@@ -1,80 +1,63 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0f172a;
 }
 
-/* Dark mode */
 .dark {
-  --background: #0f0f0f;
-  --foreground: #f5f5f5;
+  --background: #020617;
+  --foreground: #f8fafc;
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
   overflow-x: hidden;
   transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
+    background-color 0.25s ease,
+    color 0.25s ease;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-
-/* BUTTON FEEL */
 button {
   cursor: pointer;
   transition:
     transform 0.15s ease,
     opacity 0.2s ease,
-    box-shadow 0.25s ease;
+    box-shadow 0.2s ease;
 }
 
-button:active {
-  transform: scale(0.96);
+button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
-/* PREMIUM SCROLLBAR */
 ::-webkit-scrollbar {
   width: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f3f4f6;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: #cbd5e1;
   border-radius: 20px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
-}
-
-/* SMOOTH IMAGE ANIMATION */
-img {
-  transition: transform 0.4s ease;
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
 }
 
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateX(100px);
+    transform: translateX(40px);
   }
-
   to {
     opacity: 1;
     transform: translateX(0);

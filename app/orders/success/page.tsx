@@ -3,277 +3,207 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { CheckCircle2, AlertCircle } from "lucide-react";
+
+interface OrderDetail {
+  id: string;
+  amount: number;
+  subtotal?: number | null;
+  discount?: number | null;
+  deliveryFee?: number | null;
+  couponCode?: string | null;
+  status: string;
+  paymentMethod?: string | null;
+  paymentStatus?: string | null;
+  paymentRef?: string | null;
+  createdAt: string;
+  deliveryName?: string | null;
+  deliveryPhone?: string | null;
+  deliveryPincode?: string | null;
+  deliveryLocality?: string | null;
+  deliveryArea?: string | null;
+  deliveryCity?: string | null;
+  deliveryState?: string | null;
+  deliveryLandmark?: string | null;
+  items: { id: string; name: string; variantName: string; quantity: number }[];
+}
+
 function OrderSuccessContent() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("orderId");
 
-  const [order, setOrder] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(Boolean(orderId));
 
   useEffect(() => {
     if (!orderId) return;
 
+    let active = true;
     fetch(`/api/orders/${orderId}`)
-      .then((res) => res.json())
-      .then((data) => setOrder(data))
-      .finally(() => setLoading(false));
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Unable to load order");
+        }
+        if (active) setOrder(data);
+      })
+      .catch((err: Error) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [orderId]);
+
+  const effectiveError = error || (!orderId ? "No order ID provided." : "");
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-blue-100 dark:from-gray-950 dark:via-black dark:to-gray-900">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-6"></div>
-          <p className="text-gray-600 dark:text-gray-300 text-lg">
-            Loading your order...
+          <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-slate-600 dark:text-slate-300 text-sm">
+            Loading your order confirmation...
           </p>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 dark:from-gray-950 dark:via-black dark:to-gray-900 flex items-center justify-center px-4 py-10 overflow-hidden">
-
-      {/* GLOW EFFECTS */}
-      <div className="absolute w-96 h-96 bg-blue-300 opacity-20 blur-3xl rounded-full top-10 left-10 animate-pulse"></div>
-      <div className="absolute w-96 h-96 bg-blue-400 opacity-20 blur-3xl rounded-full bottom-10 right-10 animate-pulse"></div>
-
-      <div className="relative bg-white dark:bg-gray-900 shadow-2xl rounded-[40px] p-10 max-w-2xl w-full">
-
-        {/* SUCCESS ICON */}
-        <div className="flex justify-center mb-8">
-          <div className="w-28 h-28 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shadow-xl">
-            <span className="text-6xl">✅</span>
-          </div>
-        </div>
-
-        {/* TITLE */}
-        <h1 className="text-4xl font-extrabold text-blue-600 text-center mb-3">
-          Order Placed Successfully
-        </h1>
-
-        <p className="text-center text-gray-500 dark:text-gray-400 mb-8">
-          Thank you for shopping with <span className="font-semibold">BuyBasket</span>.
-          <br />
-          Your order has been confirmed and is being prepared for dispatch.
-        </p>
-
-        {/* ORDER ID */}
-        <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-3xl p-5 mb-5">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            ORDER ID
+  if (effectiveError || !order) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 max-w-md w-full text-center border border-slate-200 dark:border-slate-800">
+          <AlertCircle size={40} className="text-red-500 mx-auto mb-3" />
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+            Order Details Unavailable
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+            {effectiveError || "Order not found."}
           </p>
-
-          <p className="font-bold text-blue-700 dark:text-blue-300 break-all">
-            {orderId}
-          </p>
-        </div>
-
-        {/* PAYMENT STATUS */}
-        <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-3xl p-5 mb-5">
-
-          <h2 className="font-bold text-green-700 dark:text-green-400 mb-2">
-            ✅ Payment Successful
-          </h2>
-
-          <div className="space-y-2 text-gray-700 dark:text-gray-300">
-
-            <p>
-              Payment Method:
-              <span className="font-semibold">
-                {" "}
-                {order?.paymentMethod || "N/A"}
-              </span>
-            </p>
-
-            <p>
-              Amount Paid:
-              <span className="font-semibold text-blue-600 dark:text-blue-400">
-                {" "}
-                ₹{order?.amount}
-              </span>
-            </p>
-
-            <p>
-              You will receive order updates as your package moves through each delivery stage.
-            </p>
-
-          </div>
-        </div>
-
-        {/* ORDER SUMMARY */}
-        <div className="bg-gray-50 dark:bg-gray-800 rounded-3xl p-5 mb-5">
-
-          <h2 className="font-bold text-xl mb-4 dark:text-white">
-            Order Summary
-          </h2>
-
-          <div className="space-y-3 text-gray-700 dark:text-gray-300">
-
-            <div className="flex justify-between">
-              <span>Total Amount</span>
-              <span className="font-bold text-blue-600 dark:text-blue-400">
-                ₹{order?.amount}
-              </span>
-            </div>
-
-            <div className="flex justify-between">
-              <span>Total Items</span>
-              <span>{order?.items?.length}</span>
-            </div>
-
-            <div className="flex justify-between">
-              <span>Order Date</span>
-              <span>
-                {new Date(order.createdAt).toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
-
-            <div className="flex justify-between">
-              <span>Estimated Delivery</span>
-              <span>
-                {new Date(
-                  Date.now() + 3 * 24 * 60 * 60 * 1000
-                ).toLocaleDateString("en-IN")}
-              </span>
-            </div>
-
-          </div>
-        </div>
-
-        {/* DELIVERY ADDRESS */}
-        <div className="bg-blue-50 dark:bg-blue-950/20 rounded-3xl p-5 mb-5 border border-blue-200 dark:border-blue-800">
-          <h2 className="font-bold text-xl mb-4 text-blue-700 dark:text-blue-300">
-            📍 Delivery Address
-          </h2>
-
-          <div className="space-y-1 text-gray-700 dark:text-gray-300">
-            <p className="font-semibold">{order?.deliveryName}</p>
-
-            <p>
-              {order?.deliveryArea}, {order?.deliveryLocality}
-            </p>
-
-            <p>
-              {order?.deliveryCity}, {order?.deliveryState} -{" "}
-              {order?.deliveryPincode}
-            </p>
-
-            <p>📞 {order?.deliveryPhone}</p>
-
-            {order?.deliveryLandmark && (
-              <p>Landmark: {order.deliveryLandmark}</p>
-            )}
-          </div>
-        </div>
-
-        {/* ORDERED ITEMS */}
-        <div className="bg-gray-50 dark:bg-gray-800 rounded-3xl p-5 mb-6">
-          <h2 className="font-bold text-xl mb-4 dark:text-white">
-            🛒 Ordered Items
-          </h2>
-
-          <div className="space-y-3">
-            {order?.items?.map((item: any) => (
-              <div
-                key={item.id}
-                className="flex justify-between items-center border-b border-gray-200 dark:border-gray-700 pb-3"
-              >
-                <div>
-                  <p className="font-medium dark:text-white">
-                    {item.name}
-                  </p>
-
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    {item.variantName}
-                  </p>
-                </div>
-
-                <div className="font-semibold dark:text-white">
-                  × {item.quantity}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ORDER STATUS */}
-        <div className="mb-8">
-          <h2 className="font-bold text-xl mb-6 dark:text-white">
-            Order Status
-          </h2>
-
-          <div className="flex justify-between items-center">
-
-            <div className="flex flex-col items-center">
-              <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center">
-                ✓
-              </div>
-              <span className="text-xs mt-2 dark:text-gray-300">
-                Confirmed
-              </span>
-            </div>
-
-            <div className="flex-1 h-1 bg-blue-500 mx-2"></div>
-
-            <div className="flex flex-col items-center">
-              <div className="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center animate-pulse">
-                📦
-              </div>
-              <span className="text-xs mt-2 dark:text-gray-300">
-                Preparing
-              </span>
-            </div>
-
-            <div className="flex-1 h-1 bg-gray-300 dark:bg-gray-700 mx-2"></div>
-
-            <div className="flex flex-col items-center">
-              <div className="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-700 text-white flex items-center justify-center">
-                🚚
-              </div>
-              <span className="text-xs mt-2 dark:text-gray-300">
-                Shipped
-              </span>
-            </div>
-
-            <div className="flex-1 h-1 bg-gray-300 dark:bg-gray-700 mx-2"></div>
-
-            <div className="flex flex-col items-center">
-              <div className="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-700 text-white flex items-center justify-center">
-                🏠
-              </div>
-              <span className="text-xs mt-2 dark:text-gray-300">
-                Delivered
-              </span>
-            </div>
-
-          </div>
-        </div>
-
-        {/* BUTTONS */}
-        <div className="space-y-4">
-
           <Link
             href="/orders"
-            className="block w-full bg-blue-600 hover:bg-blue-700 text-white text-center py-4 rounded-2xl font-bold transition duration-300 shadow-lg"
+            className="inline-block mt-6 bg-blue-600 text-white px-6 py-2.5 rounded-xl text-sm font-semibold"
           >
-            View My Orders →
+            Go to My Orders
           </Link>
+        </div>
+      </div>
+    );
+  }
 
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center px-4 py-10">
+      <div className="bg-white dark:bg-slate-900 shadow-xl border border-slate-200 dark:border-slate-800 rounded-3xl p-6 md:p-10 max-w-2xl w-full space-y-5">
+        <div className="text-center">
+          <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+            <CheckCircle2 size={36} />
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+            Order Confirmed
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+            Thank you for shopping with BuyBasket. Your order is now{" "}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {order.status}
+            </strong>
+            .
+          </p>
+        </div>
+
+        <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-2xl p-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">ORDER ID</p>
+          <p className="font-bold text-sm text-blue-700 dark:text-blue-300 break-all">
+            {order.id}
+          </p>
+        </div>
+
+        <div className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-4 text-sm space-y-1">
+          <p className="font-bold text-emerald-700 dark:text-emerald-300">
+            Payment Status: {order.paymentStatus || "CONFIRMED"}
+          </p>
+          <p className="text-slate-700 dark:text-slate-300">
+            Method: {order.paymentMethod || "N/A"}{" "}
+            {order.paymentRef && `• Ref: ${order.paymentRef}`}
+          </p>
+        </div>
+
+        <div className="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-4 text-sm space-y-2">
+          <div className="flex justify-between">
+            <span>Subtotal</span>
+            <span>₹{order.subtotal ?? order.amount}</span>
+          </div>
+          {(order.discount ?? 0) > 0 && (
+            <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+              <span>
+                Discount {order.couponCode ? `(${order.couponCode})` : ""}
+              </span>
+              <span>−₹{order.discount}</span>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <span>Delivery Fee</span>
+            <span>
+              {(order.deliveryFee ?? 0) === 0 ? "FREE" : `₹${order.deliveryFee}`}
+            </span>
+          </div>
+          <div className="flex justify-between font-bold text-base pt-2 border-t border-slate-200 dark:border-slate-700">
+            <span>Total Amount</span>
+            <span className="text-blue-600 dark:text-blue-400">
+              ₹{order.amount}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-4 text-sm">
+          <h2 className="font-bold mb-2 text-slate-900 dark:text-white">
+            Delivery Address
+          </h2>
+          <p className="font-semibold">{order.deliveryName}</p>
+          <p className="text-slate-600 dark:text-slate-300">
+            {order.deliveryArea}, {order.deliveryLocality}, {order.deliveryCity},{" "}
+            {order.deliveryState} - {order.deliveryPincode}
+          </p>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">
+            Phone: {order.deliveryPhone}
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <h2 className="font-bold text-sm text-slate-900 dark:text-white">
+            Items ({order.items.length})
+          </h2>
+          {order.items.map((item) => (
+            <div
+              key={item.id}
+              className="flex justify-between text-sm border-b border-slate-200 dark:border-slate-800 pb-2"
+            >
+              <span>
+                {item.name} ({item.variantName})
+              </span>
+              <span className="font-semibold">× {item.quantity}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3 pt-2">
+          <Link
+            href={`/orders/${order.id}`}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-center py-3 rounded-xl font-semibold text-sm transition"
+          >
+            Track Order →
+          </Link>
           <Link
             href="/products"
-            className="block w-full border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-center py-4 rounded-2xl font-medium dark:text-white transition"
+            className="border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-center py-3 rounded-xl font-semibold text-sm transition"
           >
             Continue Shopping
           </Link>
-
         </div>
-
       </div>
     </div>
   );
@@ -281,11 +211,7 @@ function OrderSuccessContent() {
 
 export default function OrderSuccessPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-100 dark:from-gray-950 dark:via-black dark:to-gray-900" />
-      }
-    >
+    <Suspense fallback={<div className="min-h-screen bg-slate-50 dark:bg-slate-950" />}>
       <OrderSuccessContent />
     </Suspense>
   );

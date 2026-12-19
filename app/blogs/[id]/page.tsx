@@ -1,5 +1,16 @@
-import { prisma } from "@/lib/prisma";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+
+function isUnconfiguredRemote(src: string) {
+  return (
+    src.startsWith("http") &&
+    !src.includes("utfs.io") &&
+    !src.includes("ufs.sh")
+  );
+}
 
 export default async function BlogDetail({
   params,
@@ -11,7 +22,6 @@ export default async function BlogDetail({
   if (!id) return notFound();
 
   let blog;
-
   try {
     blog = await prisma.blog.findUnique({
       where: { id },
@@ -27,32 +37,51 @@ export default async function BlogDetail({
 
   if (!blog) return notFound();
 
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-100 to-white dark:from-gray-950 dark:to-black text-black dark:text-white">
+  const src = blog.image || "/product-placeholder.svg";
 
-      {/* HEADER */}
-      <div className="bg-white dark:bg-gray-900 py-12 text-center border-b border-gray-200 dark:border-gray-700 shadow-sm">
-        <h1 className="text-3xl font-bold">{blog.title}</h1>
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white">
+      <div className="bg-white dark:bg-slate-900 py-10 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+          <Link
+            href="/blogs"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline mb-4"
+          >
+            <ArrowLeft size={16} />
+            Back to Stories
+          </Link>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Published{" "}
+            {new Date(blog.createdAt).toLocaleDateString("en-IN", {
+              dateStyle: "long",
+            })}
+          </p>
+          <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight">
+            {blog.title}
+          </h1>
+        </div>
       </div>
 
-      {/* CONTENT */}
-      <div className="max-w-3xl mx-auto p-6">
-
-        {/*  FIXED IMAGE (CENTER + FULL VIEW) */}
-        <div className="w-full flex justify-center items-center bg-gray-100 dark:bg-gray-800 p-6 rounded-xl mb-6">
-          <img
-            src={blog.image || "/spices.png"}
+      <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
+        <div className="w-full flex justify-center items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl mb-8 shadow-xs">
+          <Image
+            src={src}
             alt={blog.title}
-            className="max-h-96 w-auto object-contain"
+            width={640}
+            height={380}
+            priority
+            unoptimized={isUnconfiguredRemote(src)}
+            sizes="(max-width: 768px) 92vw, 640px"
+            className="max-h-96 w-auto object-contain rounded-xl"
           />
         </div>
 
-        {/* DESCRIPTION */}
-        <p className="text-gray-700 dark:text-gray-300 text-lg leading-relaxed">
-          {blog.description || "No content available"}
-        </p>
-
-      </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs">
+          <p className="text-slate-700 dark:text-slate-300 text-base sm:text-lg leading-relaxed whitespace-pre-line">
+            {blog.description || "No content available"}
+          </p>
+        </div>
+      </article>
     </div>
   );
 }

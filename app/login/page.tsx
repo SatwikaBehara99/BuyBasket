@@ -5,10 +5,12 @@ import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye,EyeOff, UserCircle2 } from "lucide-react";
+import { useToast } from "@/context/ToastContext";
 
 function LoginForm() {
 
   const router = useRouter();
+  const { showToast } = useToast();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/";
   const [email, setEmail] = useState("");
@@ -27,7 +29,12 @@ function LoginForm() {
   }
 }
 else {
-      alert("Invalid credentials");
+      showToast(
+        res?.error === "TOO_MANY_LOGIN_ATTEMPTS"
+          ? "Too many failed login attempts. Please wait 15 minutes and try again."
+          : "Invalid credentials",
+        "error"
+      );
     }
   };
 
@@ -90,7 +97,7 @@ dark:from-gray-950 dark:via-gray-900 dark:to-black">
             <div className="flex-1 h-px bg-gray-300 dark:bg-gray-700"></div>
         </div>
 
-        <div className="text-center text-sm text-gray-500 dark:text-gray-400"> Don't have an account?{" "}
+        <div className="text-center text-sm text-gray-500 dark:text-gray-400"> Don&apos;t have an account?{" "}
         <span onClick={() => router.push("/signup")} className="text-blue-600 dark:text-blue-400 font-semibold cursor-pointer hover:underline">
     Create Account </span>
 </div>

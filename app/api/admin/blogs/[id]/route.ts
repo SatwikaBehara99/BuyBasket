@@ -1,34 +1,26 @@
-import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth";
 
 export async function DELETE(
-  req: Request,
-  context: { params: Promise<{ id: string }> } //  FIX HERE
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await context.params; //  IMPORTANT
-
-    if (!id) {
-      return NextResponse.json(
-        { error: "Invalid ID" },
-        { status: 400 }
-      );
+    const admin = await requireAdmin();
+    if (!admin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    console.log("Deleting blog with id:", id); //  debug
+    const { id } = await context.params;
+    if (!id) {
+      return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
+    }
 
-    await prisma.blog.delete({
-      where: { id },
-    });
-
+    await prisma.blog.delete({ where: { id } });
     return NextResponse.json({ message: "Deleted successfully" });
-
   } catch (error) {
-    console.error("DELETE ERROR:", error);
-
-    return NextResponse.json(
-      { error: "Delete failed" },
-      { status: 500 }
-    );
+    console.error("Admin blog DELETE error:", error);
+    return NextResponse.json({ error: "Delete failed" }, { status: 500 });
   }
 }
